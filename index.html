@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BIDGO — Smart Bids. Real Value.</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-deep: #0B0F19;
+    --bg-mid: #111827;
+    --bg-card: #0F172A;
+    --gold: #F59E0B;
+    --gold-light: #FFB020;
+    --gold-glow: rgba(245,158,11,0.18);
+    --blue-glow: rgba(59,130,246,0.13);
+    --navy: #1E3A5F;
+    --white: #F8FAFC;
+    --muted: #94A3B8;
+    --border-glass: rgba(255,255,255,0.07);
+    --border-gold: rgba(245,158,11,0.35);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--white);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+  }
+
+  /* ── Background Canvas ── */
+  #bg-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ── Grid Overlay ── */
+  .grid-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+
+  /* ── Mouse Glow ── */
+  .mouse-glow {
+    position: fixed;
+    width: 500px;
+    height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(245,158,11,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+    transition: opacity 0.3s ease;
+  }
+
+  /* ── Main Wrapper ── */
+  .wrapper {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 560px;
+    padding: 48px 24px 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  /* ── Logo Area ── */
+  .logo-section {
+    text-align: center;
+    margin-bottom: 36px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.1s forwards;
+  }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .logo-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #1a1f35 0%, #0d1526 100%);
+    border: 1.5px solid var(--border-gold);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 24px rgba(245,158,11,0.22), 0 0 48px rgba(245,158,11,0.08);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .logo-icon::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(245,158,11,0.12) 0%, transparent 60%);
+  }
+
+  .logo-icon svg {
+    width: 28px;
+    height: 28px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .logo-text {
+    font-size: clamp(42px, 10vw, 62px);
+    font-weight: 800;
+    letter-spacing: -2px;
+    background: linear-gradient(135deg, #FFB020 0%, #F59E0B 40%, #FBBF24 70%, #FDE68A 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+    filter: drop-shadow(0 0 20px rgba(245,158,11,0.4));
+  }
+
+  .tagline {
+    font-size: clamp(13px, 3.5vw, 15px);
+    font-weight: 500;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 14px;
+    opacity: 0.85;
+  }
+
+  .subtitle {
+    font-size: clamp(16px, 4vw, 20px);
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 12px;
+    letter-spacing: -0.3px;
+  }
+
+  .description {
+    font-size: clamp(13px, 3.5vw, 15px);
+    color: var(--muted);
+    line-height: 1.7;
+    max-width: 400px;
+    margin: 0 auto;
+  }
+
+  /* ── Divider ── */
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(245,158,11,0.25), transparent);
+    margin: 32px 0;
+  }
+
+  /* ── Buttons Grid ── */
+  .buttons-grid {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 36px;
+  }
+
+  .link-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 20px 24px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(15,23,42,0.9) 0%, rgba(17,24,39,0.95) 100%);
+    border: 1px solid var(--border-glass);
+    cursor: pointer;
+    text-decoration: none;
+    color: var(--white);
+    overflow: hidden;
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s ease, border-color 0.3s ease;
+    opacity: 0;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .link-card:nth-child(1) { animation: fadeUp 0.7s ease 0.3s forwards; }
+  .link-card:nth-child(2) { animation: fadeUp 0.7s ease 0.45s forwards; }
+  .link-card:nth-child(3) { animation: fadeUp 0.7s ease 0.6s forwards; }
+
+  .link-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    border-radius: inherit;
+  }
+
+  .link-card::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 17px;
+    background: linear-gradient(135deg, var(--gold), transparent 60%, rgba(59,130,246,0.4));
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .link-card:hover {
+    transform: translateY(-4px) scale(1.01);
+    border-color: transparent;
+  }
+
+  .link-card:hover::before { opacity: 1; }
+  .link-card:hover::after { opacity: 1; }
+
+  .link-card:active {
+    transform: translateY(-1px) scale(0.99);
+  }
+
+  /* Card-specific styles */
+  .card-demo::before {
+    background: linear-gradient(135deg, rgba(245,158,11,0.08) 0%, rgba(251,191,36,0.04) 100%);
+  }
+  .card-demo:hover {
+    box-shadow: 0 8px 40px rgba(245,158,11,0.22), 0 2px 12px rgba(0,0,0,0.5);
+  }
+
+  .card-github::before {
+    background: linear-gradient(135deg, rgba(139,92,246,0.08) 0%, rgba(99,102,241,0.04) 100%);
+  }
+  .card-github:hover {
+    box-shadow: 0 8px 40px rgba(139,92,246,0.22), 0 2px 12px rgba(0,0,0,0.5);
+  }
+
+  .card-docs::before {
+    background: linear-gradient(135deg, rgba(59,130,246,0.08) 0%, rgba(14,165,233,0.04) 100%);
+  }
+  .card-docs:hover {
+    box-shadow: 0 8px 40px rgba(59,130,246,0.22), 0 2px 12px rgba(0,0,0,0.5);
+  }
+
+  .card-icon-wrap {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease;
+  }
+
+  .link-card:hover .card-icon-wrap {
+    transform: scale(1.1) rotate(-3deg);
+  }
+
+  .icon-demo { background: linear-gradient(135deg, rgba(245,158,11,0.2), rgba(251,191,36,0.1)); border: 1px solid rgba(245,158,11,0.3); }
+  .icon-github { background: linear-gradient(135deg, rgba(139,92,246,0.2), rgba(99,102,241,0.1)); border: 1px solid rgba(139,92,246,0.3); }
+  .icon-docs { background: linear-gradient(135deg, rgba(59,130,246,0.2), rgba(14,165,233,0.1)); border: 1px solid rgba(59,130,246,0.3); }
+
+  .card-icon-wrap svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .card-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: var(--white);
+  }
+
+  .card-desc {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .card-arrow {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.3s ease, transform 0.3s ease;
+  }
+
+  .link-card:hover .card-arrow {
+    background: rgba(255,255,255,0.1);
+    transform: translateX(3px);
+  }
+
+  .card-arrow svg {
+    width: 14px;
+    height: 14px;
+    stroke: var(--muted);
+  }
+
+  /* ── Feature Badges ── */
+  .badges-section {
+    width: 100%;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.8s forwards;
+  }
+
+  .badges-label {
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+    opacity: 0.7;
+  }
+
+  .badges-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 15px;
+    border-radius: 50px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    border: 1px solid;
+    white-space: nowrap;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .badge:hover {
+    transform: translateY(-2px);
+  }
+
+  .badge::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0.12;
+    border-radius: inherit;
+  }
+
+  .badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+
+  .badge-blockchain {
+    color: #34D399;
+    border-color: rgba(52,211,153,0.3);
+    background: rgba(52,211,153,0.06);
+  }
+  .badge-blockchain .badge-dot { background: #34D399; box-shadow: 0 0 8px #34D399; }
+  .badge-blockchain:hover { box-shadow: 0 4px 20px rgba(52,211,153,0.2); }
+
+  .badge-ai {
+    color: #818CF8;
+    border-color: rgba(129,140,248,0.3);
+    background: rgba(129,140,248,0.06);
+  }
+  .badge-ai .badge-dot { background: #818CF8; box-shadow: 0 0 8px #818CF8; animation-delay: 0.3s; }
+  .badge-ai:hover { box-shadow: 0 4px 20px rgba(129,140,248,0.2); }
+
+  .badge-realtime {
+    color: #F59E0B;
+    border-color: rgba(245,158,11,0.3);
+    background: rgba(245,158,11,0.06);
+  }
+  .badge-realtime .badge-dot { background: #F59E0B; box-shadow: 0 0 8px #F59E0B; animation-delay: 0.6s; }
+  .badge-realtime:hover { box-shadow: 0 4px 20px rgba(245,158,11,0.2); }
+
+  .badge-smart {
+    color: #38BDF8;
+    border-color: rgba(56,189,248,0.3);
+    background: rgba(56,189,248,0.06);
+  }
+  .badge-smart .badge-dot { background: #38BDF8; box-shadow: 0 0 8px #38BDF8; animation-delay: 0.9s; }
+  .badge-smart:hover { box-shadow: 0 4px 20px rgba(56,189,248,0.2); }
+
+  /* ── Footer ── */
+  footer {
+    margin-top: 44px;
+    text-align: center;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 1s forwards;
+  }
+
+  .footer-line {
+    width: 60px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+    margin: 0 auto 20px;
+  }
+
+  .footer-text {
+    font-size: 12px;
+    color: rgba(148,163,184,0.6);
+    line-height: 1.8;
+    letter-spacing: 0.3px;
+  }
+
+  .footer-text strong {
+    color: rgba(148,163,184,0.9);
+    font-weight: 600;
+  }
+
+  /* ── Animations ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  @keyframes orbit {
+    from { transform: rotate(0deg) translateX(160px) rotate(0deg); }
+    to   { transform: rotate(360deg) translateX(160px) rotate(-360deg); }
+  }
+
+  @keyframes floatBlob {
+    0%, 100% { transform: translate(0,0) scale(1); }
+    33%       { transform: translate(30px,-40px) scale(1.05); }
+    66%       { transform: translate(-20px,20px) scale(0.97); }
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 480px) {
+    .wrapper { padding: 36px 18px 48px; }
+    .link-card { padding: 16px 18px; gap: 14px; }
+    .card-icon-wrap { width: 42px; height: 42px; border-radius: 10px; }
+    .card-title { font-size: 15px; }
+    .badge { font-size: 11px; padding: 7px 12px; }
+  }
+
+  @media (min-width: 768px) {
+    .badges-grid { gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Animated canvas background -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- Grid overlay -->
+<div class="grid-overlay"></div>
+
+<!-- Mouse glow follower -->
+<div class="mouse-glow" id="mouse-glow"></div>
+
+<div class="wrapper">
+
+  <!-- ── Logo / Hero ── -->
+  <section class="logo-section">
+    <div class="logo-badge">
+      <div class="logo-icon" aria-hidden="true">
+        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M14 3L24 8.5V19.5L14 25L4 19.5V8.5L14 3Z" stroke="#F59E0B" stroke-width="1.5" fill="rgba(245,158,11,0.08)"/>
+          <path d="M14 8L19 10.8V16.2L14 19L9 16.2V10.8L14 8Z" fill="#F59E0B" opacity="0.7"/>
+          <circle cx="14" cy="14" r="2.5" fill="#FFB020"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="logo-text">BIDGO</div>
+    <p class="tagline">Smart Bids. Real Value.</p>
+    <h1 class="subtitle">AI-Powered Blockchain Auction Platform</h1>
+    <p class="description">Secure real-time auctions powered by Artificial Intelligence and Blockchain technology — built for the future of decentralized commerce.</p>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ── Main Buttons ── -->
+  <div class="buttons-grid" role="navigation" aria-label="Quick links">
+
+    <!-- Live Demo -->
+    <a href="#" class="link-card card-demo" aria-label="Open Live Demo">
+      <div class="card-icon-wrap icon-demo">
+        <svg viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="11" cy="11" r="9" stroke="#F59E0B" stroke-width="1.5"/>
+          <polygon points="9,7.5 16,11 9,14.5" fill="#F59E0B"/>
+        </svg>
+      </div>
+      <div class="card-content">
+        <span class="card-title">Live Demo</span>
+        <span class="card-desc">Explore the platform in action . </span>
+      </div>
+      <div class="card-arrow">
+        <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 7h10M8 3l4 4-4 4"/>
+        </svg>
+      </div>
+    </a>
+
+    <!-- GitHub Repository -->
+    <a href="#" class="link-card card-github" aria-label="Open GitHub Repository">
+      <div class="card-icon-wrap icon-github">
+        <svg viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M11 2C6.03 2 2 6.03 2 11c0 3.98 2.58 7.35 6.16 8.54.45.08.61-.19.61-.43v-1.51c-2.5.54-3.03-1.2-3.03-1.2-.41-1.04-1-1.32-1-1.32-.82-.56.06-.55.06-.55.9.06 1.38.93 1.38.93.8 1.37 2.1.97 2.61.74.08-.58.31-.97.57-1.19-1.99-.23-4.09-.99-4.09-4.43 0-.98.35-1.78.93-2.41-.09-.23-.4-1.14.09-2.37 0 0 .76-.24 2.49.93A8.6 8.6 0 0 1 11 5.9c.77 0 1.54.1 2.26.3 1.73-1.17 2.49-.93 2.49-.93.49 1.23.18 2.14.09 2.37.58.63.93 1.43.93 2.41 0 3.45-2.1 4.2-4.1 4.42.32.28.61.83.61 1.67v2.48c0 .24.16.52.62.43C18.42 18.35 21 14.98 21 11 21 6.03 16.97 2 11 2Z" fill="#818CF8"/>
+        </svg>
+      </div>
+      <div class="card-content">
+        <span class="card-title">GitHub Repository</span>
+        <span class="card-desc">Source code, architecture docs and commit history</span>
+      </div>
+      <div class="card-arrow">
+        <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 7h10M8 3l4 4-4 4"/>
+        </svg>
+      </div>
+    </a>
+
+    <!-- Documentation -->
+    <a href="#" class="link-card card-docs" aria-label="Open Documentation">
+      <div class="card-icon-wrap icon-docs">
+        <svg viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="3" y="2" width="13" height="17" rx="2" stroke="#38BDF8" stroke-width="1.5"/>
+          <path d="M19 5v15a2 2 0 0 1-2 2H6" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M7 7h6M7 10.5h6M7 14h4" stroke="#38BDF8" stroke-width="1.3" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="card-content">
+        <span class="card-title">Documentation</span>
+        <span class="card-desc">API references, system design and user guides</span>
+      </div>
+      <div class="card-arrow">
+        <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 7h10M8 3l4 4-4 4"/>
+        </svg>
+      </div>
+    </a>
+
+  </div>
+
+  <!-- ── Feature Badges ── -->
+  <div class="badges-section">
+    <p class="badges-label">Core Technologies</p>
+    <div class="badges-grid" role="list">
+      <span class="badge badge-blockchain" role="listitem">
+        <span class="badge-dot" aria-hidden="true"></span>
+        Blockchain Secured
+      </span>
+      <span class="badge badge-ai" role="listitem">
+        <span class="badge-dot" aria-hidden="true"></span>
+        AI Fraud Detection
+      </span>
+      <span class="badge badge-realtime" role="listitem">
+        <span class="badge-dot" aria-hidden="true"></span>
+        Real-Time Bidding
+      </span>
+      <span class="badge badge-smart" role="listitem">
+        <span class="badge-dot" aria-hidden="true"></span>
+        Smart Contracts
+      </span>
+    </div>
+  </div>
+
+  <!-- ── Footer ── -->
+  <footer>
+    <div class="footer-line"></div>
+    <p class="footer-text">
+      <strong>Developed as Final Year Project</strong><br>
+      Department of Computer Science
+    </p>
+  </footer>
+
+</div>
+
+<script>
+  /* ── Mouse Glow ── */
+  const glow = document.getElementById('mouse-glow');
+  document.addEventListener('mousemove', e => {
+    glow.style.left = e.clientX + 'px';
+    glow.style.top  = e.clientY + 'px';
+  });
+
+  /* ── Particle + Orb Canvas ── */
+  const canvas = document.getElementById('bg-canvas');
+  const ctx    = canvas.getContext('2d');
+
+  let W, H, particles = [], orbs = [];
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', () => { resize(); init(); });
+
+  /* Floating orbs */
+  function makeOrb() {
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 120 + Math.random() * 200,
+      dx: (Math.random() - 0.5) * 0.25,
+      dy: (Math.random() - 0.5) * 0.25,
+      hue: Math.random() < 0.5 ? 'gold' : 'blue',
+      opacity: 0.04 + Math.random() * 0.05
+    };
+  }
+
+  /* Particles */
+  function makeParticle() {
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: 0.5 + Math.random() * 1.5,
+      dx: (Math.random() - 0.5) * 0.4,
+      dy: -(0.2 + Math.random() * 0.6),
+      opacity: 0.2 + Math.random() * 0.5,
+      life: 0,
+      maxLife: 200 + Math.random() * 300
+    };
+  }
+
+  function init() {
+    orbs      = Array.from({length: 5}, makeOrb);
+    particles = Array.from({length: 80}, makeParticle);
+  }
+  init();
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    /* Draw orbs */
+    orbs.forEach(o => {
+      o.x += o.dx; o.y += o.dy;
+      if (o.x < -o.r) o.x = W + o.r;
+      if (o.x > W + o.r) o.x = -o.r;
+      if (o.y < -o.r) o.y = H + o.r;
+      if (o.y > H + o.r) o.y = -o.r;
+
+      const grad = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+      if (o.hue === 'gold') {
+        grad.addColorStop(0, `rgba(245,158,11,${o.opacity})`);
+        grad.addColorStop(1, 'transparent');
+      } else {
+        grad.addColorStop(0, `rgba(59,130,246,${o.opacity})`);
+        grad.addColorStop(1, 'transparent');
+      }
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    });
+
+    /* Draw particles */
+    particles.forEach((p, i) => {
+      p.x += p.dx; p.y += p.dy; p.life++;
+      if (p.life > p.maxLife) particles[i] = makeParticle();
+
+      const fade = Math.min(1, (p.maxLife - p.life) / 40) * Math.min(1, p.life / 20);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(245,158,11,${p.opacity * fade})`;
+      ctx.fill();
+    });
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+
+  /* ── Card ripple ── */
+  document.querySelectorAll('.link-card').forEach(card => {
+    card.addEventListener('click', function(e) {
+      const rect = this.getBoundingClientRect();
+      const ripple = document.createElement('span');
+      const size = Math.max(rect.width, rect.height) * 2;
+      ripple.style.cssText = `
+        position:absolute; border-radius:50%;
+        width:${size}px; height:${size}px;
+        left:${e.clientX - rect.left - size/2}px;
+        top:${e.clientY - rect.top - size/2}px;
+        background:rgba(245,158,11,0.1);
+        transform:scale(0); animation:ripple 0.6s ease forwards;
+        pointer-events:none;
+      `;
+      this.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 700);
+    });
+  });
+
+  /* Ripple keyframe via stylesheet */
+  const style = document.createElement('style');
+  style.textContent = `@keyframes ripple { to { transform:scale(1); opacity:0; } }`;
+  document.head.appendChild(style);
+</script>
+</body>
+</html>
